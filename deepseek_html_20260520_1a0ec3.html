@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>骑迹·CycloTrack | 骑行助手（自适应）</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: #EFF3F8;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* 自适应主容器：手机风格，电脑适当放大 */
+        .app-container {
+            width: 100%;
+            max-width: 550px;    /* 电脑上稍宽，但仍保持手机风格 */
+            margin: 0 auto;
+            background: #FFFFFF;
+            border-radius: 48px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+            overflow: hidden;
+            transition: all 0.2s ease;
+        }
+
+        /* 内容区域滚动 */
+        .app-screen {
+            height: auto;
+            max-height: 85vh;
+            overflow-y: auto;
+            overflow-x: hidden;
+            scroll-behavior: smooth;
+        }
+        .app-screen::-webkit-scrollbar {
+            width: 4px;
+        }
+        .app-screen::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        .app-screen::-webkit-scrollbar-thumb {
+            background: #FF8C42;
+            border-radius: 10px;
+        }
+
+        /* 头部 */
+        .header {
+            background: white;
+            padding: 16px 20px 12px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border-bottom: 1px solid #EEF2F6;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        .logo-icon {
+            width: 44px;
+            height: 44px;
+            background: linear-gradient(135deg, #FF5E1A, #FF8C42);
+            border-radius: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 8px 14px -6px rgba(255,94,26,0.3);
+            transition: transform 0.2s ease;
+        }
+        .logo-icon:active { transform: scale(0.96); }
+        .logo-icon i { font-size: 26px; color: white; }
+        .logo-text h1 {
+            font-size: 20px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #FF5E1A, #FF8C42);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .logo-text p { font-size: 10px; color: #64748B; }
+        .gps-badge {
+            margin-left: auto;
+            background: #F1F5F9;
+            padding: 6px 12px;
+            border-radius: 30px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #FF5E1A;
+        }
+
+        /* 底部导航栏 */
+        .bottom-nav {
+            background: rgba(255,255,255,0.96);
+            backdrop-filter: blur(10px);
+            display: flex;
+            justify-content: space-around;
+            padding: 10px 12px 18px;
+            border-top: 1px solid #EDF2F7;
+            position: sticky;
+            bottom: 0;
+            z-index: 10;
+        }
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            font-size: 11px;
+            color: #94A3B8;
+            transition: all 0.15s;
+            cursor: pointer;
+            padding: 4px 8px;
+            border-radius: 30px;
+        }
+        .nav-item:active { transform: scale(0.92); background: #F1F5F9; }
+        .nav-item.active { color: #FF5E1A; }
+        .nav-item i { font-size: 22px; }
+
+        /* 页面容器 + 动画 */
+        .page-container { padding: 16px; padding-bottom: 20px; }
+        .page {
+            display: none;
+            animation: fadeSlideIn 0.25s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+        }
+        .page.active-page { display: block; }
+        @keyframes fadeSlideIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 卡片样式 */
+        .card {
+            background: white;
+            border-radius: 28px;
+            padding: 18px;
+            margin-bottom: 18px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.03), 0 1px 2px rgba(0,0,0,0.05);
+            border: 1px solid #F0F2F5;
+            transition: transform 0.1s, box-shadow 0.2s;
+        }
+        .card:active { transform: scale(0.99); }
+        .card-title {
+            font-weight: 700;
+            font-size: 18px;
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .metric-big { font-size: 32px; font-weight: 800; color: #1E293B; line-height: 1.2; }
+        .btn-primary, .btn-outline {
+            transition: all 0.2s ease;
+            cursor: pointer;
+            text-align: center;
+        }
+        .btn-primary {
+            background: linear-gradient(95deg, #FF5E1A, #FF8C42);
+            border: none;
+            width: 100%;
+            padding: 14px;
+            border-radius: 40px;
+            font-weight: 700;
+            font-size: 16px;
+            color: white;
+            margin-top: 12px;
+            box-shadow: 0 2px 6px rgba(255,94,26,0.2);
+        }
+        .btn-primary:active { transform: scale(0.97); opacity: 0.9; }
+        .btn-outline {
+            background: transparent;
+            border: 1.5px solid #FF5E1A;
+            padding: 10px;
+            border-radius: 30px;
+            font-weight: 600;
+            color: #FF5E1A;
+            margin-top: 10px;
+        }
+        .btn-outline:active { transform: scale(0.97); background: #FFF2E9; }
+        .stat-row { display: flex; justify-content: space-between; margin-top: 12px; }
+        .ring {
+            width: 70px; height: 70px; border-radius: 35px; background: #FFF0EA;
+            display: flex; align-items: center; justify-content: center; font-weight: 800;
+        }
+        .badge-grid { display: flex; gap: 12px; flex-wrap: wrap; }
+        .badge-item {
+            background: #F8FAFE; border-radius: 20px; padding: 12px; text-align: center;
+            flex: 1; min-width: 80px; transition: all 0.2s;
+        }
+        .badge-item.unlocked { background: linear-gradient(145deg, #FFF0E6, #FFE4D4); box-shadow: 0 2px 8px rgba(255,94,26,0.15); }
+        .friend-item {
+            display: flex; align-items: center; gap: 12px; padding: 10px 0;
+            border-bottom: 0.5px solid #EEF2F6; transition: background 0.1s;
+        }
+        .friend-item:active { background: #F8FAFE; border-radius: 20px; }
+        .avatar {
+            width: 48px; height: 48px; background: linear-gradient(145deg, #FFE0D0, #FFC8B0);
+            border-radius: 30px; display: flex; align-items: center; justify-content: center;
+        }
+        .map-placeholder {
+            background: #EFF6FF; border-radius: 28px; height: 140px;
+            display: flex; align-items: center; justify-content: center; gap: 8px;
+            color: #FF5E1A; margin-bottom: 16px;
+        }
+        .live-data { text-align: center; }
+        .live-timer {
+            font-size: 52px; font-weight: 800; font-family: monospace;
+            letter-spacing: 2px; background: #F8FAFE; display: inline-block;
+            padding: 0 12px; border-radius: 60px;
+        }
+        .progress-bar {
+            background: #E2E8F0; border-radius: 10px; height: 8px; margin-top: 8px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            background: #FF5E1A; height: 8px; border-radius: 10px;
+            width: 0%; transition: width 0.3s ease;
+        }
+        input {
+            border: 1px solid #E2E8F0; border-radius: 16px; padding: 10px 14px;
+            width: 100%; font-size: 14px; transition: 0.2s;
+        }
+        input:focus { outline: none; border-color: #FF5E1A; box-shadow: 0 0 0 3px rgba(255,94,26,0.1); }
+        .setting-row {
+            display: flex; justify-content: space-between; padding: 12px 0;
+            align-items: center; border-bottom: 0.5px solid #F0F2F5;
+        }
+        .text-small { font-size: 12px; color: #64748B; }
+        .mt-2 { margin-top: 8px; }
+        .toast-msg {
+            position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,0.75); color: white; padding: 8px 20px;
+            border-radius: 40px; font-size: 14px; z-index: 1000;
+            backdrop-filter: blur(8px); pointer-events: none; animation: fadeOutUp 1.5s forwards;
+        }
+        @keyframes fadeOutUp {
+            0% { opacity: 0; transform: translateX(-50%) translateY(10px); }
+            15% { opacity: 1; transform: translateX(-50%) translateY(0); }
+            85% { opacity: 1; transform: translateX(-50%) translateY(0); }
+            100% { opacity: 0; transform: translateX(-50%) translateY(-20px); visibility: hidden; }
+        }
+
+        /* 电脑大屏微调 */
+        @media (min-width: 768px) {
+            .app-container {
+                max-width: 600px;
+                border-radius: 56px;
+            }
+            .header {
+                padding: 18px 24px;
+            }
+            .page-container {
+                padding: 20px;
+            }
+            .card {
+                padding: 22px;
+                margin-bottom: 22px;
+            }
+            .bottom-nav {
+                padding: 12px 16px 20px;
+            }
+            .nav-item {
+                font-size: 12px;
+            }
+        }
+        button, .nav-item, .btn-primary, .btn-outline, .badge-item, .friend-item {
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+<div class="app-container">
+    <div class="app-screen">
+        <!-- 头部 LOGO -->
+        <div class="header">
+            <div class="logo-icon"><i class="fas fa-bicycle"></i></div>
+            <div class="logo-text"><h1>骑迹·CycloTrack</h1><p>踏频 · 功率 · 爬升</p></div>
+            <div class="gps-badge"><i class="fas fa-satellite-dish"></i> GPS</div>
+        </div>
+
+        <!-- 页面容器 -->
+        <div class="page-container" id="pageContainer">
+            <!-- 页面1: 首页 -->
+            <div id="pageDashboard" class="page active-page">
+                <div class="card"><div class="card-title">🚴 本周骑行概览 <span id="weekCount">0</span>次</div>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div><div class="metric-big" id="totalDist">0</div><div>累计里程 (km)</div><div class="text-small" style="margin-top: 6px;">⛰️ 总爬升 <span id="totalElev">0</span>m</div></div>
+                        <div class="ring"><span id="weekRides">0</span>次</div>
+                    </div>
+                    <div class="progress-bar" style="margin-top: 16px;"><div class="progress-fill" id="weeklyProgress" style="width:0%"></div></div>
+                    <div class="text-small" style="margin-top: 6px;">本周目标 100km · 已完成 <span id="weekDist">0</span>km</div>
+                </div>
+                <div class="card"><div class="card-title">📌 最近一次骑行</div><div id="lastRideInfo">暂无记录，开始你的第一次骑行吧</div><div class="btn-primary" id="startRideBtn">开始新骑行</div></div>
+                <div class="card"><div class="card-title">🏆 本月成就</div><div id="monthStats">本月骑行 0km · 解锁勋章中</div></div>
+            </div>
+
+            <!-- 页面2: 实时骑行 -->
+            <div id="pageLive" class="page">
+                <div class="map-placeholder"><i class="fas fa-map-marked-alt fa-2x"></i> <span>骑行轨迹实时记录</span></div>
+                <div class="card live-data">
+                    <div class="live-timer" id="liveTimer">00:00</div>
+                    <div class="text-small">运动时长</div>
+                    <div class="metric-big" id="liveDistance">0.00 <span style="font-size: 16px;">km</span></div>
+                    <div class="stat-row">
+                        <div><span id="liveSpeed">0</span><br><span class="text-small">km/h</span></div>
+                        <div><span id="liveMaxSpeed">0</span><br><span class="text-small">极速</span></div>
+                        <div><span id="liveElev">0</span><br><span class="text-small">爬升(m)</span></div>
+                    </div>
+                    <div class="stat-row" style="justify-content: center; gap: 30px; margin-top: 20px;">
+                        <i id="liveActionBtn" class="fas fa-play-circle fa-4x" style="color: #22C55E; cursor:pointer; transition: transform 0.1s;"></i>
+                        <i id="liveStopBtn" class="fas fa-stop-circle fa-4x" style="color: #EF4444; cursor:pointer; transition: transform 0.1s;"></i>
+                    </div>
+                    <div class="text-small" id="liveTip">💡 按下开始，记录你的骑行</div>
+                </div>
+            </div>
+
+            <!-- 页面3: 骑行日历 -->
+            <div id="pageCalendar" class="page"><div class="card"><div class="card-title">📅 骑行日历</div><div id="calendarList">加载中...</div></div></div>
+            <!-- 页面4: 数据统计 -->
+            <div id="pageStats" class="page"><div class="card"><div class="card-title">📊 总览数据</div><div id="statsSummary"></div></div><div class="card"><div class="card-title">📈 最近骑行里程</div><div id="recentRidesList"></div></div></div>
+            <!-- 页面5: 训练计划 -->
+            <div id="pagePlan" class="page"><div class="card"><div class="card-title">🎯 专项训练</div><div class="btn-outline" style="margin-bottom: 8px;">🚵 爬坡特训: 2x20分钟 6%坡度</div><div class="btn-outline" style="margin-bottom: 8px;">⚡ 功率间歇: 5x3分钟 120% FTP</div><div class="btn-outline">🏁 长途耐力: 周六80km有氧骑行</div><div class="btn-primary" style="margin-top: 16px;">+ 自定义计划</div></div></div>
+            <!-- 页面6: 身体数据 -->
+            <div id="pageBody" class="page"><div class="card"><div class="card-title">⚙️ 功率与身体</div><div class="setting-row"><span>体重 (kg)</span><input type="number" id="weightInput" value="70" step="0.5"></div><div class="setting-row"><span>FTP (W)</span><input type="number" id="ftpInput" value="220"></div><div class="btn-primary" id="saveBodyBtn">保存</div><div id="powerWeight" class="text-small" style="margin-top: 8px;">功率体重比: 3.1 W/kg</div></div><div class="card"><div class="card-title">🧬 恢复建议</div><div>HRV: 58ms · 疲劳指数: 中</div><div class="progress-bar mt-2"><div class="progress-fill" style="width: 65%;"></div></div><div class="text-small">建议: 休息一天或低强度恢复骑</div></div></div>
+            <!-- 页面7: 成就墙 -->
+            <div id="pageAchieve" class="page"><div class="card"><div class="card-title">🏅 骑行荣誉殿堂</div><div class="badge-grid" id="achievementGrid"></div></div></div>
+            <!-- 页面8: 骑友排行 -->
+            <div id="pageSocial" class="page"><div class="card"><div class="card-title">🏆 骑友周榜</div><div class="friend-item"><div class="avatar"><i class="fas fa-crown"></i></div><div><strong>王队</strong><br>168km</div><div style="margin-left: auto;">🥇</div></div><div class="friend-item"><div class="avatar"><i class="fas fa-tachometer-alt"></i></div><div><strong>爬坡小旋</strong><br>142km</div><div style="margin-left: auto;">🥈</div></div><div class="friend-item" id="myRankItem"><div class="avatar"><i class="fas fa-user"></i></div><div><strong>你</strong><br><span id="myWeekDist">0</span>km</div><div style="margin-left: auto;">🥉</div></div><div class="btn-outline">➕ 添加骑友</div></div></div>
+            <!-- 页面9: 设置 -->
+            <div id="pageSettings" class="page"><div class="card"><div class="card-title">⚙️ 设备与偏好</div><div class="setting-row"><span><i class="fas fa-bluetooth"></i> 功率计</span><span>未连接</span></div><div class="setting-row"><span><i class="fas fa-heartbeat"></i> 心率带</span><span>Polar H10</span></div><div class="setting-row"><span><i class="fas fa-road"></i> 单位</span><span>公制 (km/kg)</span></div><div class="btn-outline" id="clearDataBtn">清除所有骑行数据</div></div><div class="card text-small" style="text-align:center;">骑迹·CycloTrack v2.2.0<br>数据保存在本地</div></div>
+        </div>
+
+        <!-- 底部导航栏 9项 -->
+        <div class="bottom-nav">
+            <div class="nav-item" data-page="Dashboard"><i class="fas fa-home"></i><span>首页</span></div>
+            <div class="nav-item" data-page="Live"><i class="fas fa-bicycle"></i><span>骑行</span></div>
+            <div class="nav-item" data-page="Calendar"><i class="fas fa-calendar-alt"></i><span>日历</span></div>
+            <div class="nav-item" data-page="Stats"><i class="fas fa-chart-line"></i><span>数据</span></div>
+            <div class="nav-item" data-page="Plan"><i class="fas fa-dumbbell"></i><span>计划</span></div>
+            <div class="nav-item" data-page="Body"><i class="fas fa-heartbeat"></i><span>身体</span></div>
+            <div class="nav-item" data-page="Achieve"><i class="fas fa-medal"></i><span>成就</span></div>
+            <div class="nav-item" data-page="Social"><i class="fas fa-users"></i><span>骑友</span></div>
+            <div class="nav-item" data-page="Settings"><i class="fas fa-sliders-h"></i><span>设置</span></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ---------- 数据 ----------
+    let rides = [];
+    let liveState = { active: false, duration: 0, distance: 0, maxSpeed: 0, elev: 0, speed: 0, interval: null };
+    let userSettings = { weight: 70, ftp: 220 };
+    let lastAchievementUnlock = null;
+
+    function showToast(msg, duration = 1500) {
+        let toast = document.createElement('div');
+        toast.className = 'toast-msg';
+        toast.innerText = msg;
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), duration);
+    }
+
+    function loadData() {
+        const storedRides = localStorage.getItem('cyclotrack_rides');
+        if (storedRides) rides = JSON.parse(storedRides);
+        else rides = [ { id: '1', date: '2026-03-26', distance: 45.2, duration: 102, avgSpeed: 26.5, maxSpeed: 48.2, elevation: 320, kcal: 1120 }, { id: '2', date: '2026-03-24', distance: 12.5, duration: 32, avgSpeed: 23.4, maxSpeed: 35.1, elevation: 45, kcal: 310 }, { id: '3', date: '2026-03-22', distance: 28.3, duration: 98, avgSpeed: 17.3, maxSpeed: 42.5, elevation: 780, kcal: 890 } ];
+        saveRides();
+        const storedSettings = localStorage.getItem('cyclotrack_settings');
+        if (storedSettings) userSettings = JSON.parse(storedSettings);
+        document.getElementById('weightInput').value = userSettings.weight;
+        document.getElementById('ftpInput').value = userSettings.ftp;
+        updatePowerWeight();
+    }
+    function saveRides() { localStorage.setItem('cyclotrack_rides', JSON.stringify(rides)); }
+    function saveSettings() { localStorage.setItem('cyclotrack_settings', JSON.stringify(userSettings)); }
+
+    function addRide(ride) {
+        rides.unshift(ride);
+        saveRides();
+        refreshAllUI();
+        checkNewAchievements(ride);
+        showToast(`✅ 骑行记录已保存: ${ride.distance}km`);
+    }
+
+    function checkNewAchievements(ride) {
+        const total = rides.reduce((s,r)=>s+r.distance,0);
+        if (total >= 100 && (!lastAchievementUnlock || !lastAchievementUnlock.century)) { showToast('🏆 恭喜解锁「百公里俱乐部」成就！'); lastAchievementUnlock = {...lastAchievementUnlock, century:true}; refreshAchievements(); }
+        if (ride.elevation > 500 && (!lastAchievementUnlock || !lastAchievementUnlock.climb)) { showToast('⛰️ 爬坡王成就已达成！'); lastAchievementUnlock = {...lastAchievementUnlock, climb:true}; refreshAchievements(); }
+        if (ride.maxSpeed >= 50 && (!lastAchievementUnlock || !lastAchievementUnlock.speed)) { showToast('⚡ 极速突破 50km/h！'); lastAchievementUnlock = {...lastAchievementUnlock, speed:true}; refreshAchievements(); }
+        refreshAchievements();
+    }
+
+    function refreshAllUI() { refreshDashboard(); refreshCalendar(); refreshStats(); refreshAchievements(); refreshSocial(); }
+    function refreshDashboard() {
+        const totalDist = rides.reduce((s, r) => s + r.distance, 0).toFixed(1);
+        const totalElev = rides.reduce((s, r) => s + (r.elevation || 0), 0);
+        const now = new Date(); const startOfWeek = new Date(now); startOfWeek.setDate(now.getDate() - now.getDay()); startOfWeek.setHours(0,0,0,0);
+        const weekRides = rides.filter(r => new Date(r.date) >= startOfWeek);
+        const weekDist = weekRides.reduce((s,r)=>s+r.distance,0).toFixed(1);
+        document.getElementById('totalDist').innerText = totalDist; document.getElementById('totalElev').innerText = totalElev;
+        document.getElementById('weekRides').innerText = weekRides.length; document.getElementById('weekCount').innerText = weekRides.length;
+        document.getElementById('weekDist').innerText = weekDist;
+        const percent = Math.min(100, (weekDist / 100) * 100);
+        document.getElementById('weeklyProgress').style.width = percent + '%';
+        if (rides.length) { const last = rides[0]; document.getElementById('lastRideInfo').innerHTML = `${last.date} · ${last.distance}km · 均速${last.avgSpeed}km/h · 爬升${last.elevation}m`; }
+        else document.getElementById('lastRideInfo').innerHTML = '暂无记录，开始你的第一次骑行吧';
+        const monthDist = rides.filter(r => r.date.startsWith(new Date().toISOString().slice(0,7))).reduce((s,r)=>s+r.distance,0).toFixed(1);
+        document.getElementById('monthStats').innerHTML = `本月骑行 ${monthDist}km · 距百公里还差 ${Math.max(0,100-totalDist).toFixed(1)}km`;
+    }
+    function refreshCalendar() {
+        if (!rides.length) { document.getElementById('calendarList').innerHTML = '<div>暂无骑行记录</div>'; return; }
+        let html = ''; const grouped = {};
+        rides.forEach(r => { grouped[r.date] = grouped[r.date] || []; grouped[r.date].push(r); });
+        Object.keys(grouped).sort().reverse().forEach(date => {
+            html += `<div style="margin-bottom: 16px;"><strong>🚴 ${date}</strong>`;
+            grouped[date].forEach(r => { html += `<div class="text-small" style="margin-left: 12px;">${r.distance}km · 均速${r.avgSpeed}km/h · 爬升${r.elevation}m · ${Math.floor(r.duration)}min</div>`; });
+            html += `</div>`;
+        });
+        document.getElementById('calendarList').innerHTML = html;
+    }
+    function refreshStats() {
+        const totalDist = rides.reduce((s,r)=>s+r.distance,0).toFixed(1);
+        const totalTime = rides.reduce((s,r)=>s+r.duration,0);
+        const avgSpeed = totalDist / (totalTime / 60);
+        const bestRide = rides.reduce((best,r) => (r.distance > (best?.distance||0) ? r : best), null);
+        document.getElementById('statsSummary').innerHTML = `<div>🚴 累计里程: ${totalDist} km</div><div>⏱️ 总骑行时间: ${Math.floor(totalTime/60)}h ${totalTime%60}min</div><div>📈 平均均速: ${avgSpeed.toFixed(1)} km/h</div>${bestRide ? `<div>🏆 最长单次: ${bestRide.distance} km</div>` : ''}`;
+        let recentHtml = '';
+        rides.slice(0,5).forEach(r => { recentHtml += `<div style="display:flex; justify-content:space-between; margin:8px 0;"><span>${r.date}</span><span>${r.distance} km</span><div style="width:100px;background:#E2E8F0;border-radius:6px;"><div style="width:${(r.distance/60)*100}%; height:6px;background:#FF5E1A;border-radius:6px;"></div></div></div>`; });
+        document.getElementById('recentRidesList').innerHTML = recentHtml || '暂无';
+    }
+    function refreshAchievements() {
+        const totalDist = rides.reduce((s,r)=>s+r.distance,0);
+        const maxSpeed = Math.max(...rides.map(r=>r.maxSpeed||0),0);
+        const hasClimb = rides.some(r=>r.elevation>500);
+        const century = totalDist >= 100, speed50 = maxSpeed >= 50;
+        document.getElementById('achievementGrid').innerHTML = `
+            <div class="badge-item ${century ? 'unlocked' : ''}"><i class="fas fa-globe-asia fa-2x"></i><br>百公里</div>
+            <div class="badge-item ${hasClimb ? 'unlocked' : ''}"><i class="fas fa-mountain fa-2x"></i><br>爬坡王</div>
+            <div class="badge-item ${speed50 ? 'unlocked' : ''}"><i class="fas fa-tachometer-alt fa-2x"></i><br>极速50+</div>
+        `;
+    }
+    function refreshSocial() {
+        const now = new Date(); const startOfWeek = new Date(now); startOfWeek.setDate(now.getDate() - now.getDay()); startOfWeek.setHours(0,0,0,0);
+        const myWeek = rides.filter(r => new Date(r.date) >= startOfWeek).reduce((s,r)=>s+r.distance,0).toFixed(1);
+        document.getElementById('myWeekDist').innerText = myWeek;
+    }
+    function updatePowerWeight() { document.getElementById('powerWeight').innerHTML = `功率体重比: ${(userSettings.ftp / userSettings.weight).toFixed(1)} W/kg`; }
+
+    // 实时骑行逻辑
+    let liveInterval = null;
+    function updateLiveDisplay() {
+        const mins = Math.floor(liveState.duration / 60); const secs = liveState.duration % 60;
+        document.getElementById('liveTimer').innerText = `${mins.toString().padStart(2,'0')}:${secs.toString().padStart(2,'0')}`;
+        document.getElementById('liveDistance').innerHTML = (liveState.distance / 1000).toFixed(2) + '<span style="font-size: 16px;"> km</span>';
+        document.getElementById('liveSpeed').innerText = liveState.speed;
+        document.getElementById('liveMaxSpeed').innerText = liveState.maxSpeed;
+        document.getElementById('liveElev').innerText = Math.floor(liveState.elev);
+    }
+    function startLiveTimer() {
+        if (liveInterval) clearInterval(liveInterval);
+        liveState = { active: true, duration: 0, distance: 0, maxSpeed: 0, elev: 0, speed: 0, interval: null };
+        updateLiveDisplay();
+        liveInterval = setInterval(() => {
+            if (!liveState.active) return;
+            liveState.duration++;
+            let newSpeed = Math.max(12, Math.min(48, liveState.speed + (Math.random() - 0.5) * 4));
+            newSpeed = Math.floor(newSpeed * 10) / 10;
+            liveState.speed = newSpeed;
+            if (newSpeed > liveState.maxSpeed) liveState.maxSpeed = newSpeed;
+            liveState.distance += newSpeed / 3.6;
+            if (Math.random() > 0.9) liveState.elev += Math.random() * 1.5;
+            updateLiveDisplay();
+        }, 1000);
+        document.getElementById('liveActionBtn').className = 'fas fa-pause-circle fa-4x';
+        document.getElementById('liveActionBtn').style.color = '#FF8C42';
+        document.getElementById('liveTip').innerHTML = '⏸️ 点击暂停 | ⏹️ 结束并保存';
+        showToast('骑行开始，保持踏频！', 1000);
+    }
+    function pauseLiveTimer() {
+        if (liveInterval) clearInterval(liveInterval);
+        liveInterval = null;
+        liveState.active = false;
+        document.getElementById('liveActionBtn').className = 'fas fa-play-circle fa-4x';
+        document.getElementById('liveActionBtn').style.color = '#22C55E';
+        document.getElementById('liveTip').innerHTML = '⏸️ 已暂停，点击继续';
+    }
+    function finishLiveRide() {
+        if (liveState.duration < 5) { showToast('骑行时间太短 (需大于5秒)'); pauseLiveTimer(); return; }
+        const distanceKm = parseFloat((liveState.distance / 1000).toFixed(1));
+        if (distanceKm < 0.1) { showToast('距离太短未记录'); pauseLiveTimer(); return; }
+        const avgSpeed = parseFloat((distanceKm / (liveState.duration / 3600)).toFixed(1));
+        const newRide = {
+            id: Date.now().toString(), date: new Date().toISOString().slice(0,10),
+            distance: distanceKm, duration: Math.floor(liveState.duration / 60),
+            avgSpeed: avgSpeed, maxSpeed: liveState.maxSpeed,
+            elevation: Math.floor(liveState.elev), kcal: Math.floor(liveState.duration / 60 * 8 * 1.2)
+        };
+        addRide(newRide);
+        pauseLiveTimer();
+        switchPage('Dashboard');
+    }
+
+    function vibrate() { if (window.navigator && window.navigator.vibrate) window.navigator.vibrate(20); }
+
+    function switchPage(pageId) {
+        const pages = ['Dashboard','Live','Calendar','Stats','Plan','Body','Achieve','Social','Settings'];
+        pages.forEach(p => { const el = document.getElementById(`page${p}`); if (el) el.classList.remove('active-page'); });
+        document.getElementById(`page${pageId}`).classList.add('active-page');
+        document.querySelectorAll('.nav-item').forEach(nav => { if (nav.getAttribute('data-page') === pageId) nav.classList.add('active'); else nav.classList.remove('active'); });
+        refreshAllUI();
+        vibrate();
+    }
+
+    function init() {
+        loadData(); refreshAllUI();
+        document.querySelectorAll('.nav-item').forEach(nav => nav.addEventListener('click', (e) => { switchPage(nav.getAttribute('data-page')); }));
+        document.getElementById('startRideBtn').addEventListener('click', () => switchPage('Live'));
+        const playBtn = document.getElementById('liveActionBtn'); const stopBtn = document.getElementById('liveStopBtn');
+        playBtn.addEventListener('click', () => { if (liveState.active) pauseLiveTimer(); else startLiveTimer(); vibrate(); });
+        stopBtn.addEventListener('click', () => { finishLiveRide(); vibrate(); });
+        document.getElementById('saveBodyBtn').addEventListener('click', () => {
+            userSettings.weight = parseFloat(document.getElementById('weightInput').value);
+            userSettings.ftp = parseFloat(document.getElementById('ftpInput').value);
+            saveSettings(); updatePowerWeight(); showToast('身体数据已保存');
+        });
+        document.getElementById('clearDataBtn').addEventListener('click', () => { if (confirm('清除所有骑行数据？不可恢复')) { rides = []; saveRides(); refreshAllUI(); showToast('已清除所有数据'); } });
+    }
+    init();
+</script>
+</body>
+</html>
